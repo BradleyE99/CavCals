@@ -1,5 +1,6 @@
 package com.example.cavcals.auth
 
+import com.example.cavcals.data.UserRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,9 +67,14 @@ object AuthRepository {
      * auth state listener publishes them and the app moves to the signed-in screen on its own,
      * exactly like [signIn]. Failures (email already used, weak password, no network) are thrown
      * as Firebase exceptions for the ViewModel to translate.
+     *
+     * After the account exists, a profile document is saved at users/{uid} in Firestore. Auth only
+     * holds login details; the profile is where per-user app data (targets, groups) will live.
      */
     suspend fun createAccount(email: String, password: String) {
-        firebaseAuth.createUserWithEmailAndPassword(email, password).await()
+        val user = firebaseAuth.createUserWithEmailAndPassword(email, password).await().user
+            ?: error("Firebase created the account but returned no user")
+        UserRepository.createProfile(user.uid, displayName = null, email = email, provider = "password")
     }
 
     /**
@@ -81,7 +87,9 @@ object AuthRepository {
      */
     suspend fun signInWithGoogle(idToken: String) {
         val credential = GoogleAuthProvider.getCredential(idToken, null)
-        firebaseAuth.signInWithCredential(credential).await()
+        val user = firebaseAuth.signInWithCredential(credential).await().user ?: return
+        // First Google sign-in also creates the Firestore profile; later sign-ins leave it alone.
+        UserRepository.createProfileIfMissing(user.uid, user.displayName, user.email, provider = "google")
     }
 
     /**
