@@ -5,13 +5,78 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Usernames: 3-20 letters, digits, underscore or period. The usernames/{key} id is the
+    // lowercase form, so "Brad" and "brad" are the same name.
+    function validUsername(name) {
+      return name is string && name.matches('^[A-Za-z0-9_.]{3,20}$');
+    }
+
+    // The username fields in the profile being written are either absent, or a valid name whose
+    // lowercase claim at usernames/{key} belongs to this user once the whole write is applied.
+    // getAfter sees the claim created in the same transaction (UserRepository.changeUsername).
+    function usernameClaimedBy(uid) {
+      let d = request.resource.data;
+      return (!('username' in d) && !('usernameLower' in d))
+        || (validUsername(d.username)
+            && d.usernameLower == d.username.lower()
+            && getAfter(/databases/$(database)/documents/usernames/$(d.usernameLower)).data.uid == uid);
+    }
+
+    function usernameUnchanged() {
+      return request.resource.data.get('username', null) == resource.data.get('username', null)
+        && request.resource.data.get('usernameLower', null) == resource.data.get('usernameLower', null);
+    }
+
+    // Light/dark mode is "dark", "light", or absent (follow the phone).
+    function validTheme() {
+      return !('theme' in request.resource.data)
+        || request.resource.data.theme in ['dark', 'light'];
+    }
+
     // Each user can read and write only their own profile and meals.
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && usernameClaimedBy(uid) && validTheme();
+      allow update: if isOwner(uid) && (usernameUnchanged() || usernameClaimedBy(uid)) && validTheme();
+      allow delete: if isOwner(uid);
 
       match /meals/{mealId} {
         allow read, write: if request.auth != null && request.auth.uid == uid;
       }
+    }
+
+    // One document per taken username, keyed by its lowercase form and holding only {uid}.
+    // Document ids are unique, so two accounts can never claim the same name.
+    match /usernames/{name} {
+      // Signed-in users may look a name up (the transaction reads it to check if it's taken).
+      // A claim holds nothing but a uid.
+      allow get: if signedIn();
+      allow list: if false;
+
+      // "create" only applies when the document does not exist yet; overwriting someone's claim
+      // would be an "update", which is never allowed. The same write must also point this user's
+      // profile at the name, so nobody can hoard names they are not using.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && name.matches('^[a-z0-9_.]{3,20}$')
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('usernameLower', null) == name;
+
+      allow update: if false;
+
+      // Only the owner can release a claim, and not the name their profile still uses.
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+            || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('usernameLower', null) != name);
     }
 
     // Read-only food catalog. The analyzeMeal function fills it with the Admin SDK,
