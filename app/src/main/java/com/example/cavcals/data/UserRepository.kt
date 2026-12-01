@@ -52,6 +52,12 @@ object UserRepository {
 
     private fun usernameDoc(key: String) = firestore.collection("usernames").document(key)
 
+    /** The searchable copy of the username (no email or other details). See [FriendsRepository]. */
+    private fun publicProfileDoc(uid: String) = firestore.collection("publicProfiles").document(uid)
+
+    private fun publicProfile(username: String) =
+        mapOf("username" to username, "usernameLower" to Usernames.key(username))
+
     /** Creates the profile for a brand-new account. */
     suspend fun createProfile(uid: String, displayName: String?, email: String?, provider: String) {
         userDoc(uid).set(
@@ -127,8 +133,23 @@ object UserRepository {
                 mapOf("username" to newUsername, "usernameLower" to newKey),
                 SetOptions.merge(),
             )
+            // Same transaction, so search never shows a name the user no longer has.
+            tx.set(publicProfileDoc(uid), publicProfile(newUsername))
             UsernameChangeResult.Changed
         }.await()
+    }
+
+    /**
+     * Creates or fixes publicProfiles/{uid} from the saved username. Accounts that picked a
+     * username before friends existed have no public profile, so nobody could find them.
+     * Called once per app start; it only writes when something is missing or out of date.
+     */
+    suspend fun syncPublicProfile(uid: String) {
+        val username = userDoc(uid).get().await().getString("username") ?: return
+        val current = publicProfileDoc(uid).get().await()
+        if (current.getString("username") != username) {
+            publicProfileDoc(uid).set(publicProfile(username)).await()
+        }
     }
 
     /** Saves light/dark mode. [ThemePreference.System] removes the field to follow the phone again. */
