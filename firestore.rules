@@ -105,7 +105,11 @@ service cloud.firestore {
     // The sender can cancel it, the recipient can decline it (both delete), or accept it (see
     // the friends rule above). Requests never change after they are sent.
     match /friendRequests/{requestId} {
-      allow read: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
+      // Written as two == checks, not "uid in [from, to]": for a list query, Firestore must prove
+      // the rule from the query's own filters (where to == me / where from == me), and it can only
+      // do that with a plain equality.
+      allow read: if signedIn()
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['from', 'to', 'createdAt'])
         && request.resource.data.from == request.auth.uid

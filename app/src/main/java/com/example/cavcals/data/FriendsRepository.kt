@@ -63,6 +63,9 @@ object FriendsRepository {
         withUsernames(ids(requests.whereEqualTo("from", uid)) { it.getString("to") })
 
     suspend fun sendRequest(me: String, them: String) {
+        // The rules only accept a request from someone with a public profile. Older accounts
+        // get one at app start, but that can fail (offline, or rules deployed after launch).
+        UserRepository.syncPublicProfile(me)
         requests.document(Friends.requestId(me, them)).set(
             mapOf("from" to me, "to" to them, "createdAt" to FieldValue.serverTimestamp()),
         ).await()
