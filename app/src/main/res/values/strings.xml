@@ -38,6 +38,7 @@
     <string name="tab_calendar">Calendar</string>
     <string name="tab_home">Home</string>
     <string name="tab_macro">Macro</string>
+    <string name="tab_settings">Settings</string>
 
     <!-- Analyze Macros (Home tab) -->
     <string name="analyze_macros_title">Analyze Macros</string>
@@ -79,4 +80,31 @@
     <!-- Macro tab -->
     <string name="compare_title">Macro comparison</string>
     <string name="compare_coming_soon">Coming next: compare your day against your targets and your friends in your groups.</string>
+
+    <!-- Settings tab -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_loading">Loading…</string>
+    <string name="settings_load_failed">Couldn\'t load your settings. Check your connection and Firestore rules.</string>
+    <string name="settings_username_section">Username</string>
+    <string name="settings_username_current">Your username: %1$s</string>
+    <string name="settings_username_none">You haven\'t picked a username yet.</string>
+    <string name="settings_username_label_new">Choose a username</string>
+    <string name="settings_username_label_change">New username</string>
+    <string name="settings_username_hint">3–20 characters: letters, numbers, _ or .</string>
+    <string name="settings_username_save">Save username</string>
+    <string name="settings_username_saved">Username saved.</string>
+    <string name="settings_username_error_blank">Enter a username.</string>
+    <string name="settings_username_error_length">Usernames must be 3–20 characters.</string>
+    <string name="settings_username_error_characters">Use only letters, numbers, _ and .</string>
+    <string name="settings_username_error_same">That\'s already your username.</string>
+    <string name="settings_username_error_taken">That username is taken. Try another one.</string>
+    <string name="settings_username_error_unknown">Couldn\'t save your username. Please try again.</string>
+    <string name="settings_error_network">Can\'t reach the server. Check your connection and try again.</string>
+    <string name="settings_error_permission">The server refused the change. Make sure the latest Firestore rules are deployed.</string>
+    <string name="settings_appearance_section">Appearance</string>
+    <string name="settings_dark_mode">Dark mode</string>
+    <string name="settings_theme_following_system">Following your phone\'s setting</string>
+    <string name="settings_theme_saved">Saved to your account</string>
+    <string name="settings_theme_use_system">Use phone setting instead</string>
+    <string name="settings_theme_error">Couldn\'t save your theme. Please try again.</string>
 </resources>

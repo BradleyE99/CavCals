@@ -22,27 +22,30 @@ import com.example.cavcals.R
 import com.example.cavcals.ui.analyze.AnalyzeMacrosScreen
 import com.example.cavcals.ui.compare.MacroCompareScreen
 import com.example.cavcals.ui.profile.ProfileScreen
+import com.example.cavcals.ui.settings.SettingsScreen
 
-/** The three bottom-nav tabs, in the order they appear. */
+/** The bottom-nav tabs, in the order they appear (Settings is last, at the right end). */
 enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
     Calendar(R.string.tab_calendar, R.drawable.ic_tab_calendar),
     Home(R.string.tab_home, R.drawable.ic_tab_home),
     Macro(R.string.tab_macro, R.drawable.ic_tab_macro),
+    Settings(R.string.tab_settings, R.drawable.ic_tab_settings),
 }
 
 /**
- * The signed-in app: a bottom navigation bar with Calendar, Home (Analyze Macros), and Macro.
+ * The signed-in app: a bottom navigation bar with Calendar, Home (Analyze Macros), Macro, and
+ * Settings.
  *
  * The selected tab is one piece of saveable state rather than a Navigation Compose graph.
- * Analogy: it's a TV remote with three channel buttons, not a browser with history. With only
- * three flat tabs and no deep links yet, that is all we need. If the app later gets detail
+ * Analogy: it's a TV remote with a few channel buttons, not a browser with history. With only
+ * flat tabs and no deep links yet, that is all we need. If the app later gets detail
  * screens (a meal detail, a group page), switch this to Navigation Compose (Lecture 07).
  */
 @Composable
 fun CavCalsApp() {
     var selectedTab by rememberSaveable { mutableStateOf(Tab.Home) }
 
-    // Back from Calendar or Macro returns to Home first; Back on Home leaves the app.
+    // Back from any other tab returns to Home first; Back on Home leaves the app.
     BackHandler(enabled = selectedTab != Tab.Home) { selectedTab = Tab.Home }
 
     Scaffold(
@@ -65,6 +68,7 @@ fun CavCalsApp() {
             Tab.Calendar -> ProfileScreen(modifier = contentModifier)
             Tab.Home -> AnalyzeMacrosScreen(modifier = contentModifier)
             Tab.Macro -> MacroCompareScreen(modifier = contentModifier)
+            Tab.Settings -> SettingsScreen(modifier = contentModifier)
         }
     }
 }
