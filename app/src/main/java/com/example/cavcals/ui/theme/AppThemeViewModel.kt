@@ -1,39 +1,24 @@
 package com.example.cavcals.ui.theme
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.cavcals.auth.AuthRepository
-import com.example.cavcals.data.ThemePreference
-import com.example.cavcals.data.UserRepository
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.example.cavcals.data.UserPreferences
+import com.example.cavcals.data.UserPreferencesRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * The app-wide light/dark choice. MainActivity reads it to pick the theme for every screen.
+ * The app-wide settings from DataStore: theme, units and macro goals. MainActivity reads it once
+ * and hands the values down, so a change in Settings recolors and re-formats every screen at once.
  *
- * It follows the signed-in user's users/{uid}.theme live, so the app picks up the saved choice on
- * login and app start, and a toggle in Settings recolors everything at once. Signed out, or with
- * nothing saved, it is [ThemePreference.System], which follows the phone's setting.
+ * Settings live on the phone, so they apply before sign-in too. With nothing saved the theme is
+ * [com.example.cavcals.data.ThemePreference.System], which follows the phone's setting.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
-class AppThemeViewModel : ViewModel() {
+class AppThemeViewModel(application: Application) : AndroidViewModel(application) {
 
-    val themePreference: StateFlow<ThemePreference> = AuthRepository.currentUser
-        .flatMapLatest { user ->
-            if (user == null) {
-                flowOf(ThemePreference.System)
-            } else {
-                UserRepository.profile(user.uid)
-                    .map { it.theme }
-                    // If the profile can't be read (offline with no cache, rules), fall back to the phone's setting.
-                    .catch { emit(ThemePreference.System) }
-            }
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, ThemePreference.System)
+    val preferences: StateFlow<UserPreferences> = UserPreferencesRepository.get(application)
+        .preferences
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferences())
 }

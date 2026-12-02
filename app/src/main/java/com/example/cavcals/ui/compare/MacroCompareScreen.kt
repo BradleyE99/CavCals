@@ -32,9 +32,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cavcals.R
 import com.example.cavcals.analyze.Macros
+import com.example.cavcals.data.EnergyUnit
 import com.example.cavcals.data.PublicUser
 import com.example.cavcals.data.SavedMeal
+import com.example.cavcals.data.Units
 import com.example.cavcals.ui.common.DaySelector
+import com.example.cavcals.ui.common.LocalUserPreferences
 import com.example.cavcals.ui.friends.displayName
 import com.example.cavcals.ui.profile.MealCard
 import com.example.cavcals.ui.theme.CavCalsTheme
@@ -131,9 +134,16 @@ private fun FriendPicker(state: MacroCompareUiState, onFriendToggle: (String) ->
 private fun ComparisonTable(people: List<PersonDay>) {
     val labelWidth = 72.dp
     val columnWidth = 88.dp
-    // Label, how to read the number, and the unit format for each row.
+    // Label, how to read the number, and the unit format for each row. Energy follows the
+    // kcal/kJ setting; macros are always grams.
+    val energyUnit = LocalUserPreferences.current.energyUnit
     val rows = listOf(
-        MacroRow(R.string.compare_calories, R.string.compare_kcal) { it.calories },
+        when (energyUnit) {
+            EnergyUnit.Kcal -> MacroRow(R.string.compare_calories, R.string.compare_kcal) { it.calories }
+            EnergyUnit.Kilojoules -> MacroRow(R.string.compare_calories, R.string.compare_kj) {
+                Units.energy(it.calories, EnergyUnit.Kilojoules).toDouble()
+            }
+        },
         MacroRow(R.string.compare_protein, R.string.compare_grams) { it.protein },
         MacroRow(R.string.compare_carbs, R.string.compare_grams) { it.carbs },
         MacroRow(R.string.compare_fat, R.string.compare_grams) { it.fat },

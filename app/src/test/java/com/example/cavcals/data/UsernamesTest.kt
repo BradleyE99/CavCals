@@ -28,12 +28,4 @@ class UsernamesTest {
         assertEquals("brad_e", Usernames.key("Brad_E"))
         assertEquals(Usernames.key("CAV.FAN"), Usernames.key("cav.fan"))
     }
-
-    @Test
-    fun themePreferenceReadsFirestoreValues() {
-        assertEquals(ThemePreference.Dark, ThemePreference.fromFirestore("dark"))
-        assertEquals(ThemePreference.Light, ThemePreference.fromFirestore("light"))
-        assertEquals(ThemePreference.System, ThemePreference.fromFirestore(null))
-        assertEquals(ThemePreference.System, ThemePreference.fromFirestore("purple"))
-    }
 }
