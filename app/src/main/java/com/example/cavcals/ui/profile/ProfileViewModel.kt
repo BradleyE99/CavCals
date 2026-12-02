@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cavcals.analyze.Macros
 import com.example.cavcals.auth.AuthRepository
+import com.example.cavcals.data.Friends
 import com.example.cavcals.data.MealRepository
 import com.example.cavcals.data.SavedMeal
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,7 +18,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
-import java.util.Calendar
+import com.example.cavcals.ui.common.startOfToday
 import java.util.Date
 
 data class ProfileUiState(
@@ -27,7 +28,7 @@ data class ProfileUiState(
     val isLoading: Boolean = true,
     val loadFailed: Boolean = false,
 ) {
-    val dayTotals: Macros get() = meals.fold(Macros.ZERO) { sum, meal -> sum + meal.totals }
+    val dayTotals: Macros get() = Friends.dayTotals(meals)
 }
 
 /**
@@ -77,31 +78,9 @@ class ProfileViewModel : ViewModel() {
             initialValue = ProfileUiState(),
         )
 
-    fun onPreviousDay() = shiftDay(-1)
-    fun onNextDay() = shiftDay(1)
-
-    /** The Material date picker reports UTC midnight; convert that calendar date to local midnight. */
-    fun onDatePicked(utcMillis: Long) {
-        val utc = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMillis }
-        selectedDay.value = Calendar.getInstance().apply {
-            clear()
-            set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
-        }.time
+    fun onDayChange(day: Date) {
+        selectedDay.value = day
     }
 
     fun onSignOut() = AuthRepository.signOut()
-
-    private fun shiftDay(days: Int) {
-        selectedDay.value = Calendar.getInstance().apply {
-            time = selectedDay.value
-            add(Calendar.DAY_OF_MONTH, days)
-        }.time
-    }
 }
-
-fun startOfToday(): Date = Calendar.getInstance().apply {
-    set(Calendar.HOUR_OF_DAY, 0)
-    set(Calendar.MINUTE, 0)
-    set(Calendar.SECOND, 0)
-    set(Calendar.MILLISECOND, 0)
-}.time

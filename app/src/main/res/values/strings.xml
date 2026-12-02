@@ -38,6 +38,7 @@
     <string name="tab_calendar">Calendar</string>
     <string name="tab_home">Home</string>
     <string name="tab_macro">Macro</string>
+    <string name="tab_friends">Friends</string>
     <string name="tab_settings">Settings</string>
 
     <!-- Analyze Macros (Home tab) -->
@@ -79,7 +80,53 @@
 
     <!-- Macro tab -->
     <string name="compare_title">Macro comparison</string>
-    <string name="compare_coming_soon">Coming next: compare your day against your targets and your friends in your groups.</string>
+    <string name="compare_pick_friends">Compare with</string>
+    <string name="compare_no_friends">Add friends on the Friends tab to compare your day with theirs.</string>
+    <string name="compare_friends_load_failed">Couldn\'t load your friends. Check your connection and Firestore rules.</string>
+    <string name="compare_you">You</string>
+    <string name="compare_calories">Calories</string>
+    <string name="compare_protein">Protein</string>
+    <string name="compare_carbs">Carbs</string>
+    <string name="compare_fat">Fat</string>
+    <string name="compare_kcal">%1$d kcal</string>
+    <string name="compare_grams">%1$d g</string>
+    <string name="compare_meals_of">%1$s\'s meals</string>
+    <string name="compare_your_meals">Your meals</string>
+    <string name="compare_loading">Loading…</string>
+    <string name="compare_load_failed">Couldn\'t load these meals. If this is a friend, make sure the latest Firestore rules are deployed.</string>
+    <string name="compare_no_meals">No meals saved on this day.</string>
+
+    <!-- Friends tab -->
+    <string name="friends_title">Friends</string>
+    <string name="friends_need_username">Pick a username in Settings so you can add friends. People without a username can\'t be found.</string>
+    <string name="friends_your_username">Your username: %1$s</string>
+    <string name="friends_search_label">Search by username</string>
+    <string name="friends_searching">Searching…</string>
+    <string name="friends_no_results">No one with a username starting with \"%1$s\".</string>
+    <string name="friends_search_invalid">Usernames only have letters, numbers, _ and .</string>
+    <string name="friends_search_failed">Search didn\'t work. Check your connection and Firestore rules.</string>
+    <string name="friends_add">Add</string>
+    <string name="friends_accept">Accept</string>
+    <string name="friends_decline">Decline</string>
+    <string name="friends_cancel_request">Cancel</string>
+    <string name="friends_remove">Remove</string>
+    <string name="friends_status_you">You</string>
+    <string name="friends_status_friend">Friends</string>
+    <string name="friends_status_requested">Requested</string>
+    <string name="friends_requests_section">Friend requests</string>
+    <string name="friends_sent_section">Sent requests</string>
+    <string name="friends_list_section">Your friends</string>
+    <string name="friends_none">No friends yet. Search for a username above to send a request.</string>
+    <string name="friends_privacy_note">Friends can see the meals you save and your daily macros.</string>
+    <string name="friends_loading">Loading…</string>
+    <string name="friends_load_failed">Couldn\'t load your friends. Check your connection and make sure the latest Firestore rules are deployed.</string>
+    <string name="friends_unknown_user">(unknown user)</string>
+    <string name="friends_remove_title">Remove %1$s?</string>
+    <string name="friends_remove_body">You\'ll stop seeing each other\'s meals. You can send a new request later.</string>
+    <string name="friends_remove_confirm">Remove</string>
+    <string name="friends_remove_dismiss">Keep</string>
+    <string name="friends_action_failed">That didn\'t go through. Check your connection and try again.</string>
+    <string name="friends_action_refused">The server refused that. Make sure the latest Firestore rules are deployed, and that you both have usernames.</string>
 
     <!-- Settings tab -->
     <string name="settings_title">Settings</string>
