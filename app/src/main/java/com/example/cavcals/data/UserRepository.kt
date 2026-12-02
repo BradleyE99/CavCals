@@ -9,22 +9,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
-/** Light or dark mode as saved at users/{uid}.theme. [System] means no preference is saved. */
-enum class ThemePreference(val firestoreValue: String?) {
-    System(null),
-    Light("light"),
-    Dark("dark");
-
-    companion object {
-        fun fromFirestore(value: String?): ThemePreference =
-            entries.firstOrNull { it.firestoreValue != null && it.firestoreValue == value } ?: System
-    }
-}
-
-/** The parts of users/{uid} that Settings and the app theme read. */
+/** The parts of users/{uid} that Settings reads. (The theme moved to [UserPreferencesRepository].) */
 data class UserProfile(
     val username: String?,
-    val theme: ThemePreference,
 )
 
 enum class UsernameChangeResult { Changed, Taken }
@@ -33,8 +20,8 @@ enum class UsernameChangeResult { Changed, Taken }
  * Writes the user's profile document at users/{uid}.
  *
  * Firebase Auth only stores login details (email, password hash, Google link). Anything else the
- * app wants to know about a person, like their name today and daily macro targets or group
- * membership later, lives in this Firestore document, keyed by the same uid. Analogy: Auth is the
+ * app needs to share across phones or with friends, like the username, lives in this Firestore
+ * document, keyed by the same uid. Analogy: Auth is the
  * ID card at the door, and users/{uid} is that person's file in the cabinet.
  *
  * Usernames are unique. Each one is claimed by a document at usernames/{lowercase name} holding
@@ -83,7 +70,7 @@ object UserRepository {
 
     /**
      * Live profile for [uid]. Firestore applies local writes to listeners right away, before the
-     * server answers, so a theme change shows up here (and on screen) immediately.
+     * server answers, so a username change shows up here (and on screen) immediately.
      */
     fun profile(uid: String): Flow<UserProfile> = callbackFlow {
         val registration = userDoc(uid).addSnapshotListener { snapshot, error ->
@@ -152,14 +139,7 @@ object UserRepository {
         }
     }
 
-    /** Saves light/dark mode. [ThemePreference.System] removes the field to follow the phone again. */
-    suspend fun setTheme(uid: String, theme: ThemePreference) {
-        val value: Any = theme.firestoreValue ?: FieldValue.delete()
-        userDoc(uid).set(mapOf("theme" to value), SetOptions.merge()).await()
-    }
-
     private fun DocumentSnapshot?.toUserProfile() = UserProfile(
         username = this?.getString("username"),
-        theme = ThemePreference.fromFirestore(this?.getString("theme")),
     )
 }

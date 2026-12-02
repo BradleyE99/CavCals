@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -33,12 +34,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cavcals.R
+import com.example.cavcals.data.EnergyUnit
 import com.example.cavcals.data.ThemePreference
+import com.example.cavcals.data.WeightUnit
 import com.example.cavcals.ui.theme.CavCalsTheme
 
 /** Settings tab: connects [SettingsContent] to [SettingsViewModel]. */
@@ -54,6 +58,11 @@ fun SettingsScreen(
         onSaveUsernameClick = viewModel::onSaveUsernameClick,
         onDarkModeChange = viewModel::onDarkModeChange,
         onUseSystemThemeClick = viewModel::onUseSystemThemeClick,
+        onWeightUnitChange = viewModel::onWeightUnitChange,
+        onEnergyUnitChange = viewModel::onEnergyUnitChange,
+        onGoalInputsChange = viewModel::onGoalInputsChange,
+        onSaveGoalsClick = viewModel::onSaveGoalsClick,
+        onClearGoalsClick = viewModel::onClearGoalsClick,
         modifier = modifier,
     )
 }
@@ -65,6 +74,11 @@ fun SettingsContent(
     onSaveUsernameClick: () -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
     onUseSystemThemeClick: () -> Unit,
+    onWeightUnitChange: (WeightUnit) -> Unit,
+    onEnergyUnitChange: (EnergyUnit) -> Unit,
+    onGoalInputsChange: (GoalInputs) -> Unit,
+    onSaveGoalsClick: () -> Unit,
+    onClearGoalsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -88,6 +102,8 @@ fun SettingsContent(
 
         UsernameCard(state, onUsernameInputChange, onSaveUsernameClick)
         AppearanceCard(state, onDarkModeChange, onUseSystemThemeClick)
+        UnitsCard(state, onWeightUnitChange, onEnergyUnitChange)
+        GoalsCard(state, onGoalInputsChange, onSaveGoalsClick, onClearGoalsClick)
     }
 }
 
@@ -188,11 +204,7 @@ private fun AppearanceCard(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                Switch(
-                    checked = isDark,
-                    onCheckedChange = onDarkModeChange,
-                    enabled = !state.isProfileLoading,
-                )
+                Switch(checked = isDark, onCheckedChange = onDarkModeChange)
             }
             if (state.theme != ThemePreference.System) {
                 TextButton(onClick = onUseSystemThemeClick) {
@@ -204,6 +216,124 @@ private fun AppearanceCard(
             }
         }
     }
+}
+
+/** Grams/ounces for portions and kcal/kJ for energy, saved in DataStore. */
+@Composable
+private fun UnitsCard(
+    state: SettingsUiState,
+    onWeightUnitChange: (WeightUnit) -> Unit,
+    onEnergyUnitChange: (EnergyUnit) -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.settings_units_section), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_units_portion), style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = state.weightUnit == WeightUnit.Grams,
+                    onClick = { onWeightUnitChange(WeightUnit.Grams) },
+                    label = { Text(stringResource(R.string.settings_units_grams)) },
+                )
+                FilterChip(
+                    selected = state.weightUnit == WeightUnit.Ounces,
+                    onClick = { onWeightUnitChange(WeightUnit.Ounces) },
+                    label = { Text(stringResource(R.string.settings_units_ounces)) },
+                )
+            }
+            Text(stringResource(R.string.settings_units_energy), style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = state.energyUnit == EnergyUnit.Kcal,
+                    onClick = { onEnergyUnitChange(EnergyUnit.Kcal) },
+                    label = { Text(stringResource(R.string.settings_units_kcal)) },
+                )
+                FilterChip(
+                    selected = state.energyUnit == EnergyUnit.Kilojoules,
+                    onClick = { onEnergyUnitChange(EnergyUnit.Kilojoules) },
+                    label = { Text(stringResource(R.string.settings_units_kj)) },
+                )
+            }
+            Text(stringResource(R.string.settings_units_hint), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Daily calorie and macro targets, saved in DataStore and shown on the Calendar tab. */
+@Composable
+private fun GoalsCard(
+    state: SettingsUiState,
+    onGoalInputsChange: (GoalInputs) -> Unit,
+    onSaveGoalsClick: () -> Unit,
+    onClearGoalsClick: () -> Unit,
+) {
+    val inputs = state.goalInputs
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.settings_goals_section), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_goals_hint), style = MaterialTheme.typography.bodySmall)
+            GoalField(
+                value = inputs.calories,
+                label = if (state.energyUnit == EnergyUnit.Kcal) R.string.settings_goals_calories_kcal
+                else R.string.settings_goals_calories_kj,
+                onValueChange = { onGoalInputsChange(inputs.copy(calories = it)) },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GoalField(
+                    value = inputs.protein,
+                    label = R.string.settings_goals_protein,
+                    onValueChange = { onGoalInputsChange(inputs.copy(protein = it)) },
+                    modifier = Modifier.weight(1f),
+                )
+                GoalField(
+                    value = inputs.carbs,
+                    label = R.string.settings_goals_carbs,
+                    onValueChange = { onGoalInputsChange(inputs.copy(carbs = it)) },
+                    modifier = Modifier.weight(1f),
+                )
+                GoalField(
+                    value = inputs.fat,
+                    label = R.string.settings_goals_fat,
+                    onValueChange = { onGoalInputsChange(inputs.copy(fat = it)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            state.goalsError?.let {
+                Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (state.goalsSaved) {
+                Text(
+                    stringResource(R.string.settings_goals_saved),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onSaveGoalsClick) { Text(stringResource(R.string.settings_goals_save)) }
+                if (state.hasSavedGoals) {
+                    TextButton(onClick = onClearGoalsClick) { Text(stringResource(R.string.settings_goals_clear)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalField(
+    value: String,
+    label: Int,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(stringResource(label), maxLines = 1) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 @Preview(showBackground = true)
@@ -223,6 +353,11 @@ private fun SettingsPreview() {
             onSaveUsernameClick = {},
             onDarkModeChange = {},
             onUseSystemThemeClick = {},
+            onWeightUnitChange = {},
+            onEnergyUnitChange = {},
+            onGoalInputsChange = {},
+            onSaveGoalsClick = {},
+            onClearGoalsClick = {},
         )
     }
 }
