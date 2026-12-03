@@ -82,7 +82,6 @@
     <string name="profile_loading">Loading meals…</string>
     <string name="profile_load_failed">Couldn\'t load meals. Check your connection and Firestore rules.</string>
     <string name="profile_no_meals">No meals saved on this day.</string>
-    <string name="profile_sign_out">Sign out</string>
     <string name="profile_pick_ok">OK</string>
     <string name="profile_pick_cancel">Cancel</string>
 
@@ -184,6 +183,7 @@
     <string name="settings_goals_error_missing">Fill in all four goals.</string>
     <string name="settings_goals_error_range">Calories must be 500–10,000 kcal and each macro 0–1,000 g.</string>
     <string name="settings_save_error">Couldn\'t save this setting. Please try again.</string>
+    <string name="settings_sign_out">Sign out</string>
     <string name="profile_goals_title">Daily goals</string>
     <string name="profile_goals_none">Set daily macro goals in Settings to track your progress here.</string>
     <string name="profile_goal_calories">Calories</string>

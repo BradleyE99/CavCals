@@ -19,6 +19,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,6 +64,7 @@ fun SettingsScreen(
         onGoalInputsChange = viewModel::onGoalInputsChange,
         onSaveGoalsClick = viewModel::onSaveGoalsClick,
         onClearGoalsClick = viewModel::onClearGoalsClick,
+        onSignOutClick = viewModel::onSignOut,
         modifier = modifier,
     )
 }
@@ -79,6 +81,7 @@ fun SettingsContent(
     onGoalInputsChange: (GoalInputs) -> Unit,
     onSaveGoalsClick: () -> Unit,
     onClearGoalsClick: () -> Unit,
+    onSignOutClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -104,6 +107,15 @@ fun SettingsContent(
         AppearanceCard(state, onDarkModeChange, onUseSystemThemeClick)
         UnitsCard(state, onWeightUnitChange, onEnergyUnitChange)
         GoalsCard(state, onGoalInputsChange, onSaveGoalsClick, onClearGoalsClick)
+
+        OutlinedButton(
+            onClick = onSignOutClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text(stringResource(R.string.settings_sign_out))
+        }
     }
 }
 
@@ -358,6 +370,7 @@ private fun SettingsPreview() {
             onGoalInputsChange = {},
             onSaveGoalsClick = {},
             onClearGoalsClick = {},
+            onSignOutClick = {},
         )
     }
 }

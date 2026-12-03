@@ -81,6 +81,4 @@ class ProfileViewModel : ViewModel() {
     fun onDayChange(day: Date) {
         selectedDay.value = day
     }
-
-    fun onSignOut() = AuthRepository.signOut()
 }

@@ -15,7 +15,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -88,10 +87,6 @@ fun ProfileScreen(
             }
             state.meals.isEmpty() -> item { Text(stringResource(R.string.profile_no_meals)) }
             else -> items(state.meals, key = { it.id }) { meal -> MealCard(meal) }
-        }
-
-        item {
-            TextButton(onClick = viewModel::onSignOut) { Text(stringResource(R.string.profile_sign_out)) }
         }
     }
 }
