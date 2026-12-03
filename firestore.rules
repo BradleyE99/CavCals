@@ -5,13 +5,153 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Each user can read and write only their own profile and meals.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Usernames: 3-20 letters, digits, underscore or period. The usernames/{key} id is the
+    // lowercase form, so "Brad" and "brad" are the same name.
+    function validUsername(name) {
+      return name is string && name.matches('^[A-Za-z0-9_.]{3,20}$');
+    }
+
+    // The username fields in the profile being written are either absent, or a valid name whose
+    // lowercase claim at usernames/{key} belongs to this user once the whole write is applied.
+    // getAfter sees the claim created in the same transaction (UserRepository.changeUsername).
+    function usernameClaimedBy(uid) {
+      let d = request.resource.data;
+      return (!('username' in d) && !('usernameLower' in d))
+        || (validUsername(d.username)
+            && d.usernameLower == d.username.lower()
+            && getAfter(/databases/$(database)/documents/usernames/$(d.usernameLower)).data.uid == uid);
+    }
+
+    function usernameUnchanged() {
+      return request.resource.data.get('username', null) == resource.data.get('username', null)
+        && request.resource.data.get('usernameLower', null) == resource.data.get('usernameLower', null);
+    }
+
+    // Light/dark mode is "dark", "light", or absent (follow the phone).
+    function validTheme() {
+      return !('theme' in request.resource.data)
+        || request.resource.data.theme in ['dark', 'light'];
+    }
+
+    // Friendship is mutual and stored on both sides: users/{a}/friends/{b} and users/{b}/friends/{a}.
+    function isFriendOf(uid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(uid)/friends/$(request.auth.uid));
+    }
+
+    // The signed-in user is accepting a pending request that the other person ({a} or {b}) sent
+    // them, and the same write deletes that request. So a friendship only ever starts from a
+    // request the recipient said yes to.
+    function acceptsRequestBetween(a, b) {
+      let me = request.auth.uid;
+      let other = me == a ? b : a;
+      let req = /databases/$(database)/documents/friendRequests/$(other + '_' + me);
+      return exists(req) && !existsAfter(req);
+    }
+
+    // Each user can read and write only their own profile. Meals are readable by friends too.
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && usernameClaimedBy(uid) && validTheme();
+      allow update: if isOwner(uid) && (usernameUnchanged() || usernameClaimedBy(uid)) && validTheme();
+      allow delete: if isOwner(uid);
 
       match /meals/{mealId} {
-        allow read, write: if request.auth != null && request.auth.uid == uid;
+        allow read: if isOwner(uid) || isFriendOf(uid);
+        allow write: if isOwner(uid);
       }
+
+      // One document per friend, holding only {since}. Both sides are written together when a
+      // request is accepted (FriendsRepository.acceptRequest), and either friend can delete both
+      // sides to unfriend.
+      match /friends/{friendUid} {
+        allow read: if isOwner(uid);
+        allow create: if signedIn()
+          && uid != friendUid
+          && request.auth.uid in [uid, friendUid]
+          && request.resource.data.keys().hasOnly(['since'])
+          && request.resource.data.since == request.time
+          && acceptsRequestBetween(uid, friendUid)
+          && existsAfter(/databases/$(database)/documents/users/$(friendUid)/friends/$(uid));
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid in [uid, friendUid];
+      }
+    }
+
+    // The searchable part of a profile: {username, usernameLower}, nothing else (no email).
+    // It only exists for users who picked a username, so users without one can't be found.
+    // The owner writes it in the same transaction as the username claim.
+    match /publicProfiles/{uid} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.query.limit <= 20;
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['username', 'usernameLower'])
+        && validUsername(request.resource.data.username)
+        && request.resource.data.usernameLower == request.resource.data.username.lower()
+        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.get('username', null) == request.resource.data.username;
+      allow delete: if isOwner(uid);
+    }
+
+    // A pending friend request, with id "{from}_{to}". Only the two people involved can see it.
+    // The sender can cancel it, the recipient can decline it (both delete), or accept it (see
+    // the friends rule above). Requests never change after they are sent.
+    match /friendRequests/{requestId} {
+      // Written as two == checks, not "uid in [from, to]": for a list query, Firestore must prove
+      // the rule from the query's own filters (where to == me / where from == me), and it can only
+      // do that with a plain equality.
+      allow read: if signedIn()
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'to', 'createdAt'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && requestId == request.auth.uid + '_' + request.resource.data.to
+        && request.resource.data.createdAt == request.time
+        // Both people need a username: the sender so the recipient knows who it is, the recipient
+        // because people without one are not searchable.
+        && exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.to))
+        // Not already friends, and no request waiting the other way (accept that one instead).
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(request.resource.data.to))
+        && !exists(/databases/$(database)/documents/friendRequests/$(request.resource.data.to + '_' + request.auth.uid));
+      allow update: if false;
+      allow delete: if signedIn() && request.auth.uid in [resource.data.from, resource.data.to];
+    }
+
+    // One document per taken username, keyed by its lowercase form and holding only {uid}.
+    // Document ids are unique, so two accounts can never claim the same name.
+    match /usernames/{name} {
+      // Signed-in users may look a name up (the transaction reads it to check if it's taken).
+      // A claim holds nothing but a uid.
+      allow get: if signedIn();
+      allow list: if false;
+
+      // "create" only applies when the document does not exist yet; overwriting someone's claim
+      // would be an "update", which is never allowed. The same write must also point this user's
+      // profile at the name, so nobody can hoard names they are not using.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && name.matches('^[a-z0-9_.]{3,20}$')
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('usernameLower', null) == name;
+
+      allow update: if false;
+
+      // Only the owner can release a claim, and not the name their profile still uses.
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+            || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('usernameLower', null) != name);
     }
 
     // Read-only food catalog. The analyzeMeal function fills it with the Admin SDK,

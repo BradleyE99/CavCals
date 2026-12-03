@@ -15,6 +15,9 @@ import com.example.cavcals.analyze.MealAnalysis
 import com.example.cavcals.analyze.MealAnalyzer
 import com.example.cavcals.auth.AuthRepository
 import com.example.cavcals.data.MealRepository
+import com.example.cavcals.data.Units
+import com.example.cavcals.data.UserPreferencesRepository
+import com.example.cavcals.data.WeightUnit
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CancellationException
@@ -34,15 +37,17 @@ import java.util.Calendar
 /**
  * Everything the Analyze screen draws.
  *
- * [gramsInputs] holds the raw text of each portion field, separate from the numbers in
+ * [portionInputs] holds the raw text of each portion field, separate from the numbers in
  * [analysis]. That way the user can clear a field to type a new number without the app
- * forcing it back to "0" mid-edit.
+ * forcing it back to "0" mid-edit. The text is in [weightUnit] (grams or ounces, from DataStore);
+ * [analysis] always keeps grams.
  */
 data class AnalyzeUiState(
     val photo: Bitmap? = null,
     val isAnalyzing: Boolean = false,
     val analysis: MealAnalysis? = null,
-    val gramsInputs: List<String> = emptyList(),
+    val portionInputs: List<String> = emptyList(),
+    val weightUnit: WeightUnit = WeightUnit.Grams,
     @param:StringRes val errorMessage: Int? = null,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
@@ -74,7 +79,25 @@ class AnalyzeViewModel(application: Application) : AndroidViewModel(application)
                 .drop(1)
                 .collect {
                     work?.cancel()
-                    _uiState.value = AnalyzeUiState()
+                    _uiState.update { state -> AnalyzeUiState(weightUnit = state.weightUnit) }
+                }
+        }
+
+        // Follow the grams/ounces setting. If it changes while a result is on screen, the portion
+        // fields are rewritten in the new unit (the grams underneath don't change).
+        viewModelScope.launch {
+            UserPreferencesRepository.get(application).preferences
+                .map { it.weightUnit }
+                .distinctUntilChanged()
+                .collect { unit ->
+                    _uiState.update { state ->
+                        state.copy(
+                            weightUnit = unit,
+                            portionInputs = state.analysis?.items
+                                ?.map { Units.formatPortion(it.grams, unit) }
+                                ?: state.portionInputs,
+                        )
+                    }
                 }
         }
     }
@@ -82,7 +105,7 @@ class AnalyzeViewModel(application: Application) : AndroidViewModel(application)
     /** Called with the photo from the camera or the gallery. */
     fun onPhotoSelected(uri: Uri) {
         if (_uiState.value.isAnalyzing) return
-        _uiState.value = AnalyzeUiState(isAnalyzing = true)
+        _uiState.update { AnalyzeUiState(isAnalyzing = true, weightUnit = it.weightUnit) }
 
         work = viewModelScope.launch {
             try {
@@ -96,7 +119,7 @@ class AnalyzeViewModel(application: Application) : AndroidViewModel(application)
                     it.copy(
                         isAnalyzing = false,
                         analysis = analysis,
-                        gramsInputs = analysis.items.map { item -> item.grams.toString() },
+                        portionInputs = analysis.items.map { item -> Units.formatPortion(item.grams, it.weightUnit) },
                         errorMessage = if (analysis.items.isEmpty()) R.string.analyze_error_no_food else null,
                     )
                 }
@@ -114,18 +137,18 @@ class AnalyzeViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * The user typed in a portion field. Only digits are kept. A valid number rescales that
-     * item right away on the phone; the server is not called again.
+     * The user typed in a portion field (grams or ounces). Only a valid number shape is kept, see
+     * [Units.cleanPortionInput]. It rescales that item right away on the phone; the server is not
+     * called again.
      */
-    fun onGramsChange(index: Int, text: String) {
-        val digits = text.filter(Char::isDigit).take(5)
+    fun onPortionChange(index: Int, text: String) {
         _uiState.update { state ->
             val analysis = state.analysis ?: return@update state
-            val inputs = state.gramsInputs.toMutableList().also { it[index] = digits }
-            val grams = digits.toIntOrNull() ?: 0
+            val cleaned = Units.cleanPortionInput(text, state.weightUnit)
+            val inputs = state.portionInputs.toMutableList().also { it[index] = cleaned }
             state.copy(
-                analysis = analysis.withGrams(index, grams),
-                gramsInputs = inputs,
+                analysis = analysis.withGrams(index, Units.portionToGrams(cleaned, state.weightUnit)),
+                portionInputs = inputs,
                 isSaved = false,
             )
         }
@@ -154,7 +177,7 @@ class AnalyzeViewModel(application: Application) : AndroidViewModel(application)
     /** Clears the result so the user can scan another meal. */
     fun onStartOver() {
         if (_uiState.value.isAnalyzing) return
-        _uiState.value = AnalyzeUiState()
+        _uiState.update { AnalyzeUiState(weightUnit = it.weightUnit) }
     }
 
     // A simple default label from the time of day. The user does not have to pick one.

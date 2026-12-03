@@ -1,7 +1,7 @@
 package com.example.cavcals.ui.analyze
 
-import android.content.Context
-import android.net.Uri
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,13 +47,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cavcals.R
 import com.example.cavcals.analyze.Macros
 import com.example.cavcals.analyze.MealItem
-import java.io.File
+import com.example.cavcals.data.EnergyUnit
+import com.example.cavcals.data.Units
+import com.example.cavcals.data.WeightUnit
+import com.example.cavcals.ui.common.LocalUserPreferences
 import kotlin.math.roundToInt
 
 /**
@@ -69,17 +72,32 @@ fun AnalyzeMacrosScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // The camera app writes the full-size photo into a file we own, shared through FileProvider.
-    // rememberSaveable keeps the Uri if Android recreates the activity while the camera is open.
-    var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val takePicture = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
-        val uri = pendingCameraUri
-        if (saved && uri != null) viewModel.onPhotoSelected(uri)
+    // Whether the in-app CameraX screen is open. rememberSaveable keeps it open across rotation.
+    var showCamera by rememberSaveable { mutableStateOf(false) }
+    var cameraDenied by rememberSaveable { mutableStateOf(false) }
+    // Android asks the user once; after that the answer is remembered by the system.
+    val requestCameraPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        cameraDenied = !granted
+        showCamera = granted
     }
     // The system photo picker needs no storage permission. It's also the easiest way to demo
     // on the emulator: drag a food photo onto the emulator window, then choose it here.
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) viewModel.onPhotoSelected(uri)
+    }
+
+    if (showCamera) {
+        CameraCaptureScreen(
+            onPhotoTaken = { uri ->
+                showCamera = false
+                viewModel.onPhotoSelected(uri)
+            },
+            onCancel = { showCamera = false },
+            modifier = modifier,
+        )
+        return
     }
 
     LazyColumn(
@@ -100,9 +118,15 @@ fun AnalyzeMacrosScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = {
-                        val uri = newCameraUri(context)
-                        pendingCameraUri = uri
-                        takePicture.launch(uri)
+                        val hasPermission = ContextCompat.checkSelfPermission(
+                            context, Manifest.permission.CAMERA,
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasPermission) {
+                            cameraDenied = false
+                            showCamera = true
+                        } else {
+                            requestCameraPermission.launch(Manifest.permission.CAMERA)
+                        }
                     },
                     enabled = !state.isAnalyzing,
                 ) { Text(stringResource(R.string.analyze_take_photo)) }
@@ -114,6 +138,15 @@ fun AnalyzeMacrosScreen(
                     },
                     enabled = !state.isAnalyzing,
                 ) { Text(stringResource(R.string.analyze_choose_photo)) }
+            }
+        }
+
+        if (cameraDenied) {
+            item {
+                Text(
+                    text = stringResource(R.string.camera_permission_denied),
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
 
@@ -154,8 +187,11 @@ fun AnalyzeMacrosScreen(
             itemsIndexed(analysis.items) { index, item ->
                 FoodItemCard(
                     item = item,
-                    gramsInput = state.gramsInputs.getOrElse(index) { item.grams.toString() },
-                    onGramsChange = { viewModel.onGramsChange(index, it) },
+                    portionInput = state.portionInputs.getOrElse(index) {
+                        Units.formatPortion(item.grams, state.weightUnit)
+                    },
+                    weightUnit = state.weightUnit,
+                    onPortionChange = { viewModel.onPortionChange(index, it) },
                 )
             }
             item { TotalsCard(analysis.totals) }
@@ -219,9 +255,11 @@ private fun PhotoPreview(state: AnalyzeUiState) {
 @Composable
 private fun FoodItemCard(
     item: MealItem,
-    gramsInput: String,
-    onGramsChange: (String) -> Unit,
+    portionInput: String,
+    weightUnit: WeightUnit,
+    onPortionChange: (String) -> Unit,
 ) {
+    val energyUnit = LocalUserPreferences.current.energyUnit
     // Low-confidence guesses get a tinted card so the user knows to double-check them.
     val lowConfidence = item.confidence == "low"
     Card(
@@ -252,17 +290,31 @@ private fun FoodItemCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 OutlinedTextField(
-                    value = gramsInput,
-                    onValueChange = onGramsChange,
-                    label = { Text(stringResource(R.string.analyze_grams_label)) },
+                    value = portionInput,
+                    onValueChange = onPortionChange,
+                    label = {
+                        Text(
+                            stringResource(
+                                when (weightUnit) {
+                                    WeightUnit.Grams -> R.string.analyze_grams_label
+                                    WeightUnit.Ounces -> R.string.analyze_ounces_label
+                                },
+                            ),
+                        )
+                    },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = when (weightUnit) {
+                            WeightUnit.Grams -> KeyboardType.Number
+                            WeightUnit.Ounces -> KeyboardType.Decimal
+                        },
+                    ),
                     modifier = Modifier.width(96.dp),
                 )
             }
             val macros = item.macros
             Text(
-                text = if (macros != null) macroLine(macros) else stringResource(R.string.analyze_no_match),
+                text = if (macros != null) macroLine(macros, energyUnit) else stringResource(R.string.analyze_no_match),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -277,19 +329,21 @@ private fun TotalsCard(totals: Macros) {
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(stringResource(R.string.analyze_totals_title), style = MaterialTheme.typography.titleSmall)
-            Text(macroLine(totals), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Text(macroLine(totals, LocalUserPreferences.current.energyUnit), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
-/** "248 kcal · P 47 g · C 0 g · F 5 g". Shared with the Calendar tab. */
-fun macroLine(m: Macros): String =
-    "${m.calories.roundToInt()} kcal · P ${m.protein.roundToInt()} g · " +
+/**
+ * "248 kcal · P 47 g · C 0 g · F 5 g" (or "1038 kJ · ..." with kilojoules picked in Settings).
+ * Shared with the Calendar tab. Macros stay in grams, like on a nutrition label.
+ */
+fun macroLine(m: Macros, energyUnit: EnergyUnit): String =
+    "${Units.energy(m.calories, energyUnit)} ${energySymbol(energyUnit)} · P ${m.protein.roundToInt()} g · " +
         "C ${m.carbs.roundToInt()} g · F ${m.fat.roundToInt()} g"
 
-// A fresh file per photo, so a retake never shows the previous picture from a cache.
-private fun newCameraUri(context: Context): Uri {
-    val dir = File(context.cacheDir, "meal_photos").apply { mkdirs() }
-    val file = File(dir, "meal_${System.currentTimeMillis()}.jpg")
-    return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+/** Unit symbols aren't translated, so they live in code rather than strings.xml. */
+fun energySymbol(unit: EnergyUnit): String = when (unit) {
+    EnergyUnit.Kcal -> "kcal"
+    EnergyUnit.Kilojoules -> "kJ"
 }

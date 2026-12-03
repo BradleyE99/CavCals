@@ -1,5 +1,6 @@
 package com.example.cavcals.ui.profile
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,19 +12,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,23 +26,28 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cavcals.R
+import com.example.cavcals.analyze.Macros
+import com.example.cavcals.data.EnergyUnit
+import com.example.cavcals.data.MacroGoals
+import com.example.cavcals.data.Units
 import com.example.cavcals.data.SavedMeal
+import com.example.cavcals.ui.analyze.energySymbol
 import com.example.cavcals.ui.analyze.macroLine
+import com.example.cavcals.ui.common.DaySelector
+import com.example.cavcals.ui.common.LocalUserPreferences
 import java.text.DateFormat
-import java.util.Calendar
-import java.util.TimeZone
+import kotlin.math.roundToInt
 
 /**
  * Calendar tab (the "Profile" screen in the design): pick a day, see that day's meals and totals.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
     viewModel: ProfileViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val preferences = LocalUserPreferences.current
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -65,13 +64,7 @@ fun ProfileScreen(
         }
 
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = viewModel::onPreviousDay) { Text("‹") }
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) {
-                    Text(DateFormat.getDateInstance(DateFormat.FULL).format(state.day))
-                }
-                TextButton(onClick = viewModel::onNextDay) { Text("›") }
-            }
+            DaySelector(day = state.day, onDayChange = viewModel::onDayChange)
         }
 
         item {
@@ -81,10 +74,12 @@ fun ProfileScreen(
             ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(stringResource(R.string.profile_day_totals), style = MaterialTheme.typography.titleSmall)
-                    Text(macroLine(state.dayTotals), fontWeight = FontWeight.SemiBold)
+                    Text(macroLine(state.dayTotals, preferences.energyUnit), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
+
+        item { GoalsCard(state.dayTotals, preferences.goals, preferences.energyUnit) }
 
         when {
             state.isLoading -> item { Text(stringResource(R.string.profile_loading)) }
@@ -99,35 +94,12 @@ fun ProfileScreen(
             TextButton(onClick = viewModel::onSignOut) { Text(stringResource(R.string.profile_sign_out)) }
         }
     }
-
-    if (showDatePicker) {
-        // The picker works in UTC midnight, so the selected local day is converted before seeding it.
-        val local = Calendar.getInstance().apply { time = state.day }
-        val initialUtc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
-            clear()
-            set(local.get(Calendar.YEAR), local.get(Calendar.MONTH), local.get(Calendar.DAY_OF_MONTH))
-        }.timeInMillis
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtc)
-        DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let(viewModel::onDatePicked)
-                    showDatePicker = false
-                }) { Text(stringResource(R.string.profile_pick_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.profile_pick_cancel)) }
-            },
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
 }
 
+/** One saved meal: label, time, foods and macros. Also used by the Macro tab for friends' meals. */
 @Composable
-private fun MealCard(meal: SavedMeal) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+fun MealCard(meal: SavedMeal, modifier: Modifier = Modifier) {
+    Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row {
                 Text(meal.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -139,7 +111,48 @@ private fun MealCard(meal: SavedMeal) {
             if (meal.foodNames.isNotEmpty()) {
                 Text(meal.foodNames.joinToString(", "), style = MaterialTheme.typography.bodySmall)
             }
-            Text(macroLine(meal.totals), style = MaterialTheme.typography.bodyMedium)
+            Text(macroLine(meal.totals, LocalUserPreferences.current.energyUnit), style = MaterialTheme.typography.bodyMedium)
         }
+    }
+}
+
+/** The day's totals against the daily goals saved in Settings (DataStore). */
+@Composable
+private fun GoalsCard(totals: Macros, goals: MacroGoals?, energyUnit: EnergyUnit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.profile_goals_title), style = MaterialTheme.typography.titleSmall)
+            if (goals == null) {
+                Text(stringResource(R.string.profile_goals_none), style = MaterialTheme.typography.bodySmall)
+            } else {
+                GoalRow(
+                    R.string.profile_goal_calories,
+                    eaten = Units.energy(totals.calories, energyUnit),
+                    goal = Units.energy(goals.calories.toDouble(), energyUnit),
+                    unit = energySymbol(energyUnit),
+                )
+                GoalRow(R.string.profile_goal_protein, totals.protein.roundToInt(), goals.protein, "g")
+                GoalRow(R.string.profile_goal_carbs, totals.carbs.roundToInt(), goals.carbs, "g")
+                GoalRow(R.string.profile_goal_fat, totals.fat.roundToInt(), goals.fat, "g")
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalRow(@StringRes label: Int, eaten: Int, goal: Int, unit: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                stringResource(R.string.profile_goal_progress, eaten, goal, unit),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        // Capped at full; going over the goal just shows a full bar.
+        LinearProgressIndicator(
+            progress = { if (goal > 0) (eaten.toFloat() / goal).coerceIn(0f, 1f) else 0f },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

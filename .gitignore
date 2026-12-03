@@ -16,3 +16,6 @@ local.properties
 
 # Firebase emulator logs
 *-debug.log
+
+# Firebase config (download from Firebase console; do not commit)
+app/google-services.json
