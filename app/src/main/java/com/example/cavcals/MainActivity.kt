@@ -8,8 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,8 +62,10 @@ class MainActivity : ComponentActivity() {
                     // there is no Login entry behind the signed-in app. Back from Home leaves the app
                     // rather than reopening Login while the session is active.
                     if (currentUser == null) {
-                        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                            LoginScreen(modifier = Modifier.padding(innerPadding))
+                        // LoginScreen draws behind the status bar itself (its navy header) and pads
+                        // its own form for the system bars and keyboard.
+                        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            LoginScreen()
                         }
                     } else {
                         // CavCalsApp has its own Scaffold with the bottom navigation bar.

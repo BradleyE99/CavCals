@@ -11,6 +11,24 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cameraswitch
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.example.cavcals.ui.theme.cav
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +37,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +58,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.cavcals.R
+import com.example.cavcals.ui.common.LocalBottomBarInset
 import java.io.File
 
 /**
@@ -90,6 +106,8 @@ fun CameraCaptureScreen(
     }
 
     BackHandler(onBack = onCancel)
+    val haptics = LocalHapticFeedback.current
+    val shutterLabel = stringResource(R.string.camera_capture)
 
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(
@@ -102,20 +120,42 @@ fun CameraCaptureScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
+        val shutter = {
+            isCapturing = true
+            captureFailed = false
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            takePhoto(
+                context = context,
+                controller = controller,
+                onSaved = { uri ->
+                    isCapturing = false
+                    onPhotoTaken(uri)
+                },
+                onError = {
+                    isCapturing = false
+                    captureFailed = true
+                },
+            )
+        }
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.5f))
-                .padding(16.dp),
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
+                .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 28.dp + LocalBottomBarInset.current),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             if (captureFailed) {
                 Text(
                     text = stringResource(R.string.camera_error_capture),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             Row(
@@ -123,42 +163,48 @@ fun CameraCaptureScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onCancel) {
-                    Text(stringResource(R.string.camera_cancel), color = Color.White)
-                }
-                Button(
-                    onClick = {
-                        isCapturing = true
-                        captureFailed = false
-                        takePhoto(
-                            context = context,
-                            controller = controller,
-                            onSaved = { uri ->
-                                isCapturing = false
-                                onPhotoTaken(uri)
-                            },
-                            onError = {
-                                isCapturing = false
-                                captureFailed = true
-                            },
-                        )
-                    },
-                    enabled = !isCapturing,
+                RoundCameraButton(Icons.Rounded.Close, stringResource(R.string.camera_cancel), onClick = onCancel)
+
+                // Classic shutter: white ring around a white disc that shrinks while the photo saves.
+                Box(
+                    modifier = Modifier
+                        .size(82.dp)
+                        .border(5.dp, Color.White, CircleShape)
+                        .padding(9.dp)
+                        .clip(CircleShape)
+                        .background(if (isCapturing) Color.White.copy(alpha = 0.4f) else Color.White)
+                        .semantics { contentDescription = shutterLabel }
+                        .clickable(enabled = !isCapturing, role = Role.Button, onClick = shutter),
+                    contentAlignment = Alignment.Center,
                 ) {
                     if (isCapturing) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    } else {
-                        Text(stringResource(R.string.camera_capture))
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp, color = MaterialTheme.cav.calories)
                     }
                 }
-                OutlinedButton(
-                    onClick = { useFrontCamera = !useFrontCamera },
+
+                RoundCameraButton(
+                    Icons.Rounded.Cameraswitch,
+                    stringResource(R.string.camera_switch),
                     enabled = !isCapturing,
-                ) {
-                    Text(stringResource(R.string.camera_switch), color = Color.White)
-                }
+                    onClick = { useFrontCamera = !useFrontCamera },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun RoundCameraButton(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    FilledIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = Color.White.copy(alpha = 0.2f),
+            contentColor = Color.White,
+        ),
+        modifier = Modifier.size(56.dp),
+    ) {
+        Icon(icon, contentDescription = label, modifier = Modifier.size(28.dp))
     }
 }
 
