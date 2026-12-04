@@ -18,6 +18,14 @@ val localProps = Properties().apply {
 val useFunctionsEmulator = localProps.getProperty("cavcals.useFunctionsEmulator")?.toBoolean() ?: false
 val emulatorHost = localProps.getProperty("cavcals.emulatorHost") ?: "10.0.2.2"
 
+// Release signing, also from local.properties so the keystore password never reaches git:
+//     cavcals.release.storeFile=C:/keys/cavcals-release.jks
+//     cavcals.release.storePassword=...
+//     cavcals.release.keyAlias=cavcals
+//     cavcals.release.keyPassword=...
+// Without these lines, assembleRelease still builds, but the APK is unsigned and won't install.
+val releaseStoreFile = localProps.getProperty("cavcals.release.storeFile")?.trim()
+
 android {
     namespace = "com.example.cavcals"
     compileSdk {
@@ -34,6 +42,18 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = localProps.getProperty("cavcals.release.storePassword")?.trim()
+                keyAlias = localProps.getProperty("cavcals.release.keyAlias")?.trim() ?: "cavcals"
+                keyPassword = localProps.getProperty("cavcals.release.keyPassword")?.trim()
+                    ?: localProps.getProperty("cavcals.release.storePassword")?.trim()
+            }
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField("boolean", "USE_FUNCTIONS_EMULATOR", useFunctionsEmulator.toString())
@@ -43,6 +63,7 @@ android {
             // Release builds always use the deployed function, whatever local.properties says.
             buildConfigField("boolean", "USE_FUNCTIONS_EMULATOR", "false")
             buildConfigField("String", "EMULATOR_HOST", "\"\"")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             optimization {
                 enable = false
             }
@@ -65,6 +86,10 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
+    // UI kit: Google Fonts (downloaded at runtime), the full Material icon set, and Lottie animations.
+    implementation(libs.androidx.compose.ui.text.google.fonts)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.lottie.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

@@ -260,6 +260,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    fun onSignOut() = AuthRepository.signOut()
+
     private fun savePreference(save: suspend () -> Unit, onError: () -> Unit) {
         viewModelScope.launch {
             try {

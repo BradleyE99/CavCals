@@ -151,7 +151,9 @@ class LoginViewModel(
                 throw e
             } catch (e: Exception) {
                 // Failure: stop loading so the button re-enables and the user can retry.
-                // Only a message ID is stored; the password and exception are never logged.
+                // Only a message ID is stored, and the password is never logged. The exception's
+                // type and Firebase's message are logged so unexpected failures can be diagnosed.
+                Log.w(TAG, "Email ${if (isCreate) "sign-up" else "sign-in"} failed: ${e.javaClass.simpleName}: ${e.message}")
                 _uiState.update { it.copy(isLoading = false, loginError = messageFor(e)) }
             }
         }
