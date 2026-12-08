@@ -55,7 +55,6 @@ The app needs an internet connection. Camera permission is asked the first time 
 |---|---|---|
 | 25 | Camera used directly in-app | CameraX live preview with a shutter button and front/back lens switch inside the app (`CameraCaptureScreen.kt`). The photo is sent for analysis and never stored. |
 | 20 | External API | The `analyzeMeal` Cloud Function calls the **Anthropic Claude API** (vision) to identify foods and estimate grams, and the **USDA FoodData Central API** for per-100 g nutrition. USDA results are cached in Firestore. |
-| 20 | Accelerometer (shake) | Shake the phone after a scan to bring up a "Save or delete?" prompt, so you don't have to scroll to the bottom (`ShakeDetector.kt`). |
 | 15 | 3+ settings in DataStore | Light/dark mode, weight unit (grams/ounces), energy unit (kcal/kJ), and daily calorie, protein, carb, and fat goals (`UserPreferences.kt`). |
 | 10 | Google sign-in | Credential Manager account picker, exchanged for a Firebase credential (`LoginViewModel.kt`, `AuthRepository.kt`). |
 
@@ -82,8 +81,8 @@ The API keys stay server-side as Firebase secrets, so nothing secret ships in th
 
 - Kotlin, Jetpack Compose, Material 3, ViewModel + StateFlow (unidirectional data flow)
 - Firebase Authentication (email/password and Google), Cloud Firestore, Cloud Functions (TypeScript, Node 22)
-- CameraX, Preferences DataStore, accelerometer via `SensorManager`, Lottie
-- Unit tests: JUnit for units, usernames, friends, settings parsing, and shake detection; `npm test` for the function's macro math and USDA parsing
+- CameraX, Preferences DataStore, Lottie
+- Unit tests: JUnit for units, usernames, friends, and settings parsing; `npm test` for the function's macro math and USDA parsing
 
 ## Build from source
 
