@@ -12,7 +12,6 @@ CS 4720, Fall 2026, final project. Team: **Bradley Elder** and **Grant MacMillan
 |---|---|
 | GitHub repo | https://github.com/BradleyE99/CavCals |
 | APK (release build) | `TODO: paste APK link` |
-| Demo day slides | `TODO: paste slides link` |
 | Project webpage | `TODO: paste GitHub Pages link` |
 
 ### Firebase security rules
