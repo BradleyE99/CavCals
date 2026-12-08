@@ -16,9 +16,9 @@ CS 4720, Fall 2026, final project. Team: **Bradley Elder** and **Grant MacMillan
 
 ### Firebase security rules
 
-![Firestore security rules in the Firebase console](docs/firestore-rules.png)
-
-`TODO: save a screenshot of Firestore > Rules in the Firebase console as docs/firestore-rules.png`
+![Firestore security rules, lines 1-56](docs/firestore-rules-1.png)
+![Firestore security rules, lines 57-120](docs/firestore-rules-2.png)
+![Firestore security rules, lines 121-173](docs/firestore-rules-3.png)
 
 The full rules are in [`firestore.rules`](firestore.rules). Nothing runs in test mode: every collection requires sign-in, and each one limits reads and writes to its owner, to friends, or to the Cloud Function only.
 
