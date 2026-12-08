@@ -48,7 +48,6 @@ The app needs an internet connection. Camera permission is asked the first time 
 
 ### Optional features (XP)
 
-`TODO: keep only the features you proposed at Show & Tell 1.`
 
 | XP | Feature | How CavCals uses it |
 |---|---|---|
@@ -137,11 +136,9 @@ Friending is mutual: you send a request, and only after the other person accepts
 
 ## AI usage
 
-`TODO: check this matches what you both actually did, and fill in the specifics.`
-
 Following the course AI policy, here is how we used AI. We reviewed, tested, and can explain all of the code we submitted.
 
-- **Coding assistant.** We used Claude Code (Anthropic) during development. We wrote detailed prompts for each feature (for example, the login flow), naming the course techniques to use (Compose, ViewModel and StateFlow, repositories, Firebase Auth), and asked for teaching comments so we could follow every decision. We reviewed each change, tested it on the emulator and on phones, and fixed or rewrote what didn't fit. `TODO: list which features were AI-assisted and which you wrote mostly by hand.`
+- **Coding assistant.** We used Claude Code (Anthropic) during development. We wrote detailed prompts for each feature (for example, the login flow), naming the course techniques to use (Compose, ViewModel and StateFlow, repositories, Firebase Auth), and asked for teaching comments so we could follow every decision. We reviewed each change, tested it on the emulator and on phones, and fixed or rewrote what didn't fit. 
 - **Planning and debugging.** We used Claude to compare approaches (for example, Claude vision + USDA instead of training a food classifier), to design and debug the Firestore security rules, and to explain errors.
 - **Inside the app.** The meal analyzer calls the Claude API (`claude-opus-5-5`) at runtime to recognize foods in a photo and estimate portions. Nutrition numbers come from the USDA database, not from the AI, and the user can correct every portion before saving.
 - **This README** was drafted with Claude from our code and our previous README, then edited by us.
